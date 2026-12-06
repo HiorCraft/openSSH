@@ -53,7 +53,7 @@ In the terminal, **Ctrl+C** copies the selection (without a selection it interru
 # Start the app
 .\gradlew :app-desktop:run
 
-# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.1.0.msi
+# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.1.2.msi
 .\gradlew :app-desktop:packageMsi
 ```
 

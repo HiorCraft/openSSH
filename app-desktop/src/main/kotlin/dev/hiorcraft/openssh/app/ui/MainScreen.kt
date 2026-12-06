@@ -8,20 +8,25 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
@@ -42,7 +47,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,18 +135,70 @@ private fun TabStrip(app: AppState) {
             }
         }
         Box {
-            dev.hiorcraft.openssh.app.ui.components.ToolButton(Icons.Filled.Add, "Neues lokales Terminal (Strg+Umschalt+T)") { newMenu = true }
-            DropdownMenu(newMenu, { newMenu = false }) {
-                app.localShells.detect().forEach { profile ->
+            dev.hiorcraft.openssh.app.ui.components.ToolButton(Icons.Filled.Add, "Neuer Tab") { newMenu = true }
+            DropdownMenu(newMenu, { newMenu = false }) { NewTabMenu(app) { newMenu = false } }
+        }
+        Spacer(Modifier.weight(1f))
+    }
+}
+
+/**
+ * Gespeicherte Hosts, darunter „Andere“ mit den lokalen Shells. Die Shells klappen beim Überfahren daneben auf –
+ * im selben Popup, weil ein Klick in ein zweites Popup das erste schließen würde.
+ */
+@Composable
+private fun NewTabMenu(app: AppState, close: () -> Unit) {
+    val hosts by app.hosts.items.collectAsState()
+    val shells = remember { app.localShells.detect() }
+    var showShells by remember { mutableStateOf(hosts.isEmpty()) }
+    val hostsHover = remember { MutableInteractionSource() }
+    val otherHover = remember { MutableInteractionSource() }
+    val onHosts by hostsHover.collectIsHoveredAsState()
+    val onOther by otherHover.collectIsHoveredAsState()
+    LaunchedEffect(onHosts, onOther) {
+        if (onOther) showShells = true else if (onHosts && hosts.isNotEmpty()) showShells = false
+    }
+
+    // Bei wenigen Hosts oben ausrichten, sonst rutscht „Andere“ beim Aufklappen unter der Maus weg
+    val alignment = if (hosts.size + 1 >= shells.size) Alignment.Bottom else Alignment.Top
+    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = alignment) {
+        Column(Modifier.width(260.dp)) {
+            Column(Modifier.hoverable(hostsHover).heightIn(max = 384.dp).verticalScroll(rememberScrollState())) {
+                if (hosts.isEmpty()) DropdownMenuItem(text = { Text("Keine Hosts gespeichert") }, onClick = {}, enabled = false)
+                hosts.sortedBy { it.label.lowercase() }.forEach { host ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(host.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(host.address, style = MaterialTheme.typography.bodySmall, color = extraColors.subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
+                        leadingIcon = { Icon(Icons.Filled.Dns, null) },
+                        onClick = { close(); app.openTerminal(host) },
+                    )
+                }
+            }
+            HorizontalDivider(color = extraColors.divider)
+            DropdownMenuItem(
+                text = { Text("Andere") },
+                leadingIcon = { Icon(Icons.Filled.Computer, null) },
+                trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                onClick = { showShells = true },
+                modifier = Modifier.hoverable(otherHover),
+            )
+        }
+        if (showShells) {
+            VerticalDivider(Modifier.fillMaxHeight(), color = extraColors.divider)
+            Column(Modifier.width(240.dp)) {
+                shells.forEach { profile ->
                     DropdownMenuItem(
                         text = { Text(profile.displayName) },
-                        leadingIcon = { Icon(Icons.Filled.Computer, null) },
-                        onClick = { newMenu = false; app.openLocal(profile) },
+                        leadingIcon = { Icon(Icons.Filled.Terminal, null) },
+                        onClick = { close(); app.openLocal(profile) },
                     )
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 
