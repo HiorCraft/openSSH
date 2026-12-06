@@ -256,7 +256,8 @@ private fun FolderHeader(
             }
         }
     }) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Ohne indication, sonst erscheint beim Überfahren ein Balken über die ganze Breite
+        Row(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onToggle).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = extraColors.subtle)
             Spacer(Modifier.width(4.dp))
             if (isFolder) {
