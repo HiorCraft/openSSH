@@ -20,6 +20,7 @@ enum class AuthType(val label: String) {
 data class HostEntry(
     val id: String = newId(),
     val label: String,
+    /** Name des Ordners, siehe [HostFolders]; leer = ohne Ordner. */
     val group: String = "",
     val host: String,
     val port: Int = 22,
@@ -82,6 +83,7 @@ data class DbEntry(
 
 @Serializable
 enum class ThemeMode(val label: String) {
+    VIOLET("Violett"),
     POWERSHELL("PowerShell-Blau"),
     SYSTEM("Wie Windows (hell/dunkel)"),
     DARK("Dunkel"),
@@ -90,9 +92,9 @@ enum class ThemeMode(val label: String) {
 
 @Serializable
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.POWERSHELL,
+    val themeMode: ThemeMode = ThemeMode.VIOLET,
     val mica: Boolean = true,
-    val terminalTheme: String = "powershell",
+    val terminalTheme: String = "violet",
     val fontFamily: String = "",
     val fontSize: Float = 14f,
     val defaultShell: String = "",
@@ -100,6 +102,11 @@ data class AppSettings(
     val scrollback: Int = 10_000,
     val maxRows: Int = 1000,
     val downloadDir: String = "",
+    /** Seitenleiste mit Verlauf und Snippets in SSH-Tabs. */
+    val sessionPanel: Boolean = true,
+    val hostFolders: List<String> = emptyList(),
+    /** Eingeklappte Ordner; "" steht für „Ohne Ordner“. */
+    val collapsedFolders: Set<String> = emptySet(),
 )
 
 /** Namen der Einträge im [dev.hiorcraft.openssh.vault.SecretVault]. */

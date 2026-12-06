@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,6 +79,7 @@ fun TerminalToolbar(
     forwards: List<PortForward>?,
     onAddForward: ((Int, String, Int) -> Unit)?,
     onRemoveForward: ((PortForward) -> Unit)?,
+    showPanelToggle: Boolean = false,
 ) {
     val snippets by app.snippets.items.collectAsState()
     var snippetMenu by remember { mutableStateOf(false) }
@@ -118,6 +120,12 @@ fun TerminalToolbar(
         }
         if (onAddForward != null) ToolButton(Icons.Filled.SettingsEthernet, "Port-Weiterleitungen") { forwardDialog = true }
         if (onRestart != null) ToolButton(Icons.Filled.Refresh, "Neu verbinden", onClick = onRestart)
+        if (showPanelToggle) {
+            val open = app.settings.collectAsState().value.sessionPanel
+            ToolButton(Icons.AutoMirrored.Filled.ViewSidebar, if (open) "Seitenleiste ausblenden" else "Verlauf und Snippets einblenden", tint = MaterialTheme.colorScheme.primary.takeIf { open }) {
+                app.updateSettings { it.copy(sessionPanel = !open) }
+            }
+        }
     }
     HorizontalDivider(color = extraColors.divider)
 

@@ -14,7 +14,7 @@ fun main(args: Array<String>) {
     Files.writeString(root.resolve("README.txt"), "Demo-Dateien des Test-Servers\n")
     Files.writeString(root.resolve("projekt/src/main.kt"), "fun main() = println(\"Hallo\")\n")
     val hostKey = Path.of(System.getProperty("java.io.tmpdir"), "openssh-demo-hostkey.ser")
-    TestSshServer(root, hostKey).start(port)
+    TestSshServer(root, hostKey, demoShell = true).start(port)
     println("Test-SSH-Server läuft auf 127.0.0.1:$port (Benutzer ${TestSshServer.USER}, Passwort ${TestSshServer.PASSWORD}), SFTP-Wurzel: $root")
     Thread.currentThread().join()
 }

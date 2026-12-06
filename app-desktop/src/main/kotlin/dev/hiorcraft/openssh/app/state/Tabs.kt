@@ -144,7 +144,7 @@ class TerminalTab private constructor(
                     }
                     c
                 }
-                val ctrl = TerminalController(settings, connector)
+                val ctrl = TerminalController(settings, connector, onCommand = if (isLocal) null else app.history::add)
                 controller?.let { old -> closeQuietly(old) }
                 controller = ctrl
                 status = TabStatus.Ready
@@ -251,9 +251,8 @@ class SplitTab(app: AppState, host: HostEntry) : SshTab(app, host) {
             try {
                 val s = openSession()
                 val shell = s.openShell()
-                controller = TerminalController(app.terminalSettings(), SshTtyConnector(shell, host.label) {
-                    scope.launch(Dispatchers.Main) { status = TabStatus.Closed }
-                })
+                val connector = SshTtyConnector(shell, host.label) { scope.launch(Dispatchers.Main) { status = TabStatus.Closed } }
+                controller = TerminalController(app.terminalSettings(), connector, onCommand = app.history::add)
                 val state = SftpState(scope, SftpBrowser.open(s), app::notify)
                 sftp = state
                 state.start()

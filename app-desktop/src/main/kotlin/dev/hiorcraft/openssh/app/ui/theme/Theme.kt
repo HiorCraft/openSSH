@@ -11,6 +11,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -28,6 +29,8 @@ data class ExtraColors(
     val success: Color,
     val warning: Color,
     val divider: Color,
+    /** Verlauf hinter dem ganzen Fenster; `null` = einfarbig [windowBackground]. */
+    val windowGradient: Brush? = null,
 )
 
 val LocalExtraColors = staticCompositionLocalOf {
@@ -89,7 +92,7 @@ private fun lightScheme(): ColorScheme = lightColorScheme(
 )
 
 /** Farbwelt der App. */
-enum class AppPalette { LIGHT, DARK, POWERSHELL }
+enum class AppPalette { LIGHT, DARK, POWERSHELL, VIOLET }
 
 /**
  * Das Blau der Windows-PowerShell-Konsole (#012456) mit den Campbell-Akzenten:
@@ -147,6 +150,64 @@ private fun powerShellExtras() = ExtraColors(
     divider = Color(0x26FFFFFF),
 )
 
+/** Dunkles Violett mit leichtem Verlauf und orchideenfarbenem Akzent. */
+object VioletColors {
+    val GradientStart = Color(0xFF10002E)
+    val GradientEnd = Color(0xFF16001F)
+    val Background = Color(0xFF12002A)
+    val Surface = Color(0xFF1E112E)
+    val Card = Color(0xFF2B1D35)
+    val SurfaceHigh = Color(0xFF312040)
+    val SurfaceHighest = Color(0xFF3C2A4C)
+    val Foreground = Color(0xFFFFFFFF)
+    val Muted = Color(0xFFBDB3C7)
+    val Accent = Color(0xFFB763CB)
+    val Green = Color(0xFFADFF2F)
+    val Yellow = Color(0xFFF2C94C)
+    val Red = Color(0xFFE5686A)
+}
+
+private fun violetScheme(): ColorScheme = darkColorScheme(
+    primary = VioletColors.Accent,
+    onPrimary = VioletColors.Background,
+    primaryContainer = Color(0xFF4A2357),
+    onPrimaryContainer = Color(0xFFF6DBFC),
+    secondary = Color(0xFFCDB4DB),
+    onSecondary = VioletColors.Background,
+    secondaryContainer = Color(0xFF402A52),
+    onSecondaryContainer = Color(0xFFEFE0F7),
+    tertiary = VioletColors.Accent,
+    background = VioletColors.Background,
+    onBackground = VioletColors.Foreground,
+    surface = VioletColors.Surface,
+    onSurface = VioletColors.Foreground,
+    surfaceVariant = VioletColors.SurfaceHigh,
+    onSurfaceVariant = VioletColors.Muted,
+    surfaceContainer = VioletColors.Card,
+    surfaceContainerLow = Color(0xFF241631),
+    surfaceContainerHigh = VioletColors.SurfaceHigh,
+    surfaceContainerHighest = VioletColors.SurfaceHighest,
+    outline = Color(0xFF75628A),
+    outlineVariant = Color(0xFF443354),
+    error = VioletColors.Red,
+    onError = VioletColors.Background,
+    errorContainer = Color(0xFF5A1730),
+    onErrorContainer = Color(0xFFFFD9DE),
+)
+
+private fun violetExtras() = ExtraColors(
+    windowBackground = VioletColors.Background,
+    // Durchsichtig, damit der Fensterverlauf hinter der Seitenleiste durchläuft
+    sidebar = Color.Transparent,
+    card = VioletColors.Card,
+    cardHover = VioletColors.SurfaceHigh,
+    subtle = VioletColors.Muted,
+    success = VioletColors.Green,
+    warning = VioletColors.Yellow,
+    divider = Color(0x26FFFFFF),
+    windowGradient = Brush.linearGradient(listOf(VioletColors.GradientStart, VioletColors.GradientEnd)),
+)
+
 private fun extras(dark: Boolean, mica: Boolean): ExtraColors {
     // Mit Mica sind Fenster- und Seitenhintergrund durchscheinend, Inhaltsflächen bleiben deckend lesbar
     val alphaWindow = if (mica) 0f else 1f
@@ -201,12 +262,14 @@ val MonoFont: FontFamily = FontFamily.Monospace
 @Composable
 fun AppTheme(palette: AppPalette, mica: Boolean, content: @Composable () -> Unit) {
     val extras = when (palette) {
+        AppPalette.VIOLET -> violetExtras()
         AppPalette.POWERSHELL -> powerShellExtras()
         AppPalette.DARK -> extras(dark = true, mica = mica)
         AppPalette.LIGHT -> extras(dark = false, mica = mica)
     }
     CompositionLocalProvider(LocalExtraColors provides extras) {
         val scheme = when (palette) {
+            AppPalette.VIOLET -> violetScheme()
             AppPalette.POWERSHELL -> powerShellScheme()
             AppPalette.DARK -> darkScheme()
             AppPalette.LIGHT -> lightScheme()

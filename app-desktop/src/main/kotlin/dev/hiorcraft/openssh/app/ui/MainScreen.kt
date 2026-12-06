@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,7 @@ import dev.hiorcraft.openssh.app.ui.home.SnippetsScreen
 import dev.hiorcraft.openssh.app.ui.session.ConnectionStateView
 import dev.hiorcraft.openssh.app.ui.session.DatabaseView
 import dev.hiorcraft.openssh.app.ui.session.RedisView
+import dev.hiorcraft.openssh.app.ui.session.SessionPanel
 import dev.hiorcraft.openssh.app.ui.session.SftpBrowserView
 import dev.hiorcraft.openssh.app.ui.session.TerminalToolbar
 import dev.hiorcraft.openssh.app.ui.session.TerminalView
@@ -82,7 +84,8 @@ import dev.hiorcraft.openssh.app.ui.theme.extraColors
 @Composable
 fun MainScreen(app: AppState) {
     val colors = extraColors
-    Box(Modifier.fillMaxSize().background(colors.windowBackground)) {
+    val background = colors.windowGradient ?: SolidColor(colors.windowBackground)
+    Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize()) {
             TabStrip(app)
             Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -256,6 +259,7 @@ private fun SidebarButton(label: String, icon: ImageVector, selected: Boolean, o
 
 @Composable
 private fun SessionContent(app: AppState, tab: SessionTab, active: Boolean) {
+    val panelOpen = app.settings.collectAsState().value.sessionPanel
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         when (tab) {
             is TerminalTab -> {
@@ -269,11 +273,15 @@ private fun SessionContent(app: AppState, tab: SessionTab, active: Boolean) {
                     forwards = if (tab.isLocal) null else tab.forwards,
                     onAddForward = if (tab.isLocal) null else tab::addForward,
                     onRemoveForward = if (tab.isLocal) null else tab::removeForward,
+                    showPanelToggle = !tab.isLocal,
                 )
                 val controller = tab.controller
                 if (controller != null && (tab.status == TabStatus.Ready || tab.status == TabStatus.Closed)) {
                     if (tab.status == TabStatus.Closed) ClosedBanner { tab.restart() }
-                    if (active) TerminalView(controller, Modifier.weight(1f).fillMaxWidth())
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        if (active) TerminalView(controller, Modifier.weight(1f).fillMaxHeight())
+                        if (panelOpen && !tab.isLocal) SessionPanel(app, tab.status == TabStatus.Ready, tab::send)
+                    }
                 } else {
                     ConnectionStateView(tab.status, tab.sshHost?.address ?: tab.title) { tab.restart() }
                 }
@@ -289,12 +297,16 @@ private fun SessionContent(app: AppState, tab: SessionTab, active: Boolean) {
                 if (controller != null && sftp != null && tab.status != TabStatus.Connecting && tab.status !is TabStatus.Failed) {
                     TerminalToolbar(
                         app, tab.host.label, tab.host.address, tab.status, tab::send, null, tab.forwards, tab::addForward, tab::removeForward,
+                        showPanelToggle = true,
                     )
                     if (tab.status == TabStatus.Closed) ClosedBanner { app.closeTab(tab); app.openSplit(tab.host) }
-                    SplitPane(tab.splitFraction, { tab.splitFraction = it }, Modifier.weight(1f).fillMaxWidth(),
-                        first = { if (active) TerminalView(controller, Modifier.fillMaxSize()) },
-                        second = { SftpBrowserView(app, sftp, Modifier.fillMaxSize()) },
-                    )
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        SplitPane(tab.splitFraction, { tab.splitFraction = it }, Modifier.weight(1f).fillMaxHeight(),
+                            first = { if (active) TerminalView(controller, Modifier.fillMaxSize()) },
+                            second = { SftpBrowserView(app, sftp, Modifier.fillMaxSize()) },
+                        )
+                        if (panelOpen) SessionPanel(app, tab.status == TabStatus.Ready, tab::send)
+                    }
                 } else {
                     ConnectionStateView(tab.status, tab.host.address) { app.closeTab(tab); app.openSplit(tab.host) }
                 }

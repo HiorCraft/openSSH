@@ -57,12 +57,61 @@ class StoresTest {
     @Test
     fun `Einstellungen haben sinnvolle Standardwerte und werden persistiert`() {
         val store = SettingsStore(dir.resolve("settings.json"))
-        assertEquals(ThemeMode.POWERSHELL, store.settings.value.themeMode)
-        assertEquals("powershell", store.settings.value.terminalTheme)
+        assertEquals(ThemeMode.VIOLET, store.settings.value.themeMode)
+        assertEquals("violet", store.settings.value.terminalTheme)
         store.update { it.copy(fontSize = 16f, themeMode = ThemeMode.DARK) }
         val reloaded = SettingsStore(dir.resolve("settings.json"))
         assertEquals(16f, reloaded.settings.value.fontSize)
         assertEquals(ThemeMode.DARK, reloaded.settings.value.themeMode)
+    }
+
+    @Test
+    fun `Befehlsverlauf ist neueste zuerst, ohne Duplikate und begrenzt`() {
+        val file = dir.resolve("history.json")
+        val history = CommandHistory(file, limit = 3)
+        listOf("a", "b", "a", "c", "d").forEach(history::add)
+        assertEquals(listOf("d", "c", "a"), CommandHistory(file).items.value)
+        history.remove("c")
+        assertEquals(listOf("d", "a"), CommandHistory(file).items.value)
+        history.clear()
+        assertEquals(emptyList(), CommandHistory(file).items.value)
+    }
+
+    @Test
+    fun `Ordner anlegen, verschieben, umbenennen und loeschen behaelt die Hosts`() {
+        val hosts = hostStore()
+        val settings = SettingsStore(dir.resolve("settings.json"))
+        val folders = HostFolders(hosts, settings)
+        val root = HostEntry(label = "Root", host = "r", username = "root")
+        val vps = HostEntry(label = "VPS", host = "v", username = "root")
+        hosts.upsert(root)
+        hosts.upsert(vps)
+
+        folders.ensure("Dev Network")
+        folders.ensure("Leer")
+        folders.move(root.id, "Dev Network")
+        folders.move(vps.id, " dev network ")
+        assertEquals(listOf("Dev Network", "Leer"), SettingsStore(dir.resolve("settings.json")).settings.value.hostFolders)
+        assertTrue(hostStore().items.value.all { it.group == "Dev Network" })
+
+        folders.toggleCollapsed("Dev Network")
+        assertFalse(folders.rename("Dev Network", "leer"))
+        assertTrue(folders.rename("Dev Network", "Dev"))
+        assertEquals(setOf("Dev"), settings.settings.value.collapsedFolders)
+        assertTrue(hostStore().items.value.all { it.group == "Dev" })
+
+        folders.delete("Dev")
+        assertEquals(listOf("Leer"), settings.settings.value.hostFolders)
+        assertEquals(listOf("", ""), hostStore().items.value.map { it.group })
+    }
+
+    @Test
+    fun `bestehende Gruppen werden als Ordner uebernommen`() {
+        val hosts = hostStore()
+        hosts.upsert(HostEntry(label = "Web", host = "w", username = "root", group = "Prod"))
+        val settings = SettingsStore(dir.resolve("settings.json"))
+        HostFolders(hosts, settings)
+        assertEquals(listOf("Prod"), settings.settings.value.hostFolders)
     }
 
     @Test

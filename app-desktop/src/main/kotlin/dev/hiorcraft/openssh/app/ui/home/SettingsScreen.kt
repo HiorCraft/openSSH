@@ -49,7 +49,7 @@ fun SettingsScreen(app: AppState) {
                 Dropdown("Farbschema", ThemeMode.entries, s.themeMode, { m -> app.updateSettings { it.copy(themeMode = m) } }, display = { it.label })
                 Toggle(
                     "Mica-Hintergrund (Windows 11)",
-                    if (s.themeMode == ThemeMode.POWERSHELL) "Im PowerShell-Blau ist der Hintergrund bewusst deckend" else "Durchscheinender Fensterhintergrund wie bei Windows-Apps",
+                    if (s.themeMode == ThemeMode.VIOLET || s.themeMode == ThemeMode.POWERSHELL) "In diesem Farbschema ist der Hintergrund bewusst deckend" else "Durchscheinender Fensterhintergrund wie bei Windows-Apps",
                     s.mica,
                 ) { v -> app.updateSettings { it.copy(mica = v) } }
             }

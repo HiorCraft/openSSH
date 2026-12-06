@@ -1,6 +1,15 @@
 package dev.hiorcraft.openssh.terminal
 
+import com.jediterm.terminal.TerminalDisplay
+import com.jediterm.terminal.TerminalStarter
+import com.jediterm.terminal.TtyBasedArrayDataStream
 import com.jediterm.terminal.TtyConnector
+import com.jediterm.terminal.model.JediTerminal
+import com.jediterm.terminal.model.StyleState
+import com.jediterm.terminal.model.TerminalTextBuffer
+import com.jediterm.terminal.model.hyperlinks.LinkInfo
+import com.jediterm.terminal.model.hyperlinks.LinkResult
+import com.jediterm.terminal.model.hyperlinks.LinkResultItem
 import com.jediterm.terminal.ui.JediTermWidget
 import java.awt.Color
 import java.awt.Dimension
@@ -23,11 +32,13 @@ class TerminalController(
     val connector: TtyConnector,
     columns: Int = 120,
     rows: Int = 32,
+    /** Wird für jeden ausgeführten Shell-Befehl aufgerufen (auf dem Emulator-Thread). */
+    onCommand: ((String) -> Unit)? = null,
 ) : AutoCloseable {
 
-    val widget: JediTermWidget = object : JediTermWidget(columns, rows, ThemedSettingsProvider(settings)) {
-        override fun createScrollBar(): JScrollBar = super.createScrollBar().apply { setUI(ThemedScrollBarUI(settings.theme)) }
-    }
+    private val tracker = onCommand?.let(::CommandTracker)
+
+    val widget: JediTermWidget = createWidget(settings, columns, rows, tracker)
 
     @Volatile
     private var started = false
@@ -43,6 +54,7 @@ class TerminalController(
     /** Schickt Text an die Shell, als hätte der Benutzer ihn getippt. */
     fun send(text: String, execute: Boolean = false) {
         val payload = if (execute && !text.endsWith("\n") && !text.endsWith("\r")) "$text\r" else text
+        tracker?.onInput(payload)
         runCatching { connector.write(payload) }
     }
 
@@ -54,6 +66,52 @@ class TerminalController(
         runCatching { connector.close() }
         runCatching { widget.close() }
     }
+}
+
+// Eigene Funktion, weil der JediTermWidget-Konstruktor die create-Methoden schon aufruft: [tracker] muss dann bereitstehen
+private fun createWidget(settings: TerminalSettings, columns: Int, rows: Int, tracker: CommandTracker?): JediTermWidget {
+    val widget = object : JediTermWidget(columns, rows, ThemedSettingsProvider(settings)) {
+        override fun createScrollBar(): JScrollBar = super.createScrollBar().apply { setUI(ThemedScrollBarUI(settings.theme)) }
+
+        override fun createTerminal(display: TerminalDisplay, textBuffer: TerminalTextBuffer, initialStyleState: StyleState): JediTerminal {
+            if (tracker == null) return super.createTerminal(display, textBuffer, initialStyleState)
+            return object : JediTerminal(display, textBuffer, initialStyleState) {
+                override fun carriageReturn() {
+                    tracker.beforeCarriageReturn()
+                    super.carriageReturn()
+                }
+
+                override fun newLine() {
+                    tracker.beforeNewLine()
+                    super.newLine()
+                }
+            }.also { tracker.attach(it, textBuffer) }
+        }
+
+        override fun createTerminalStarter(terminal: JediTerminal, connector: TtyConnector): TerminalStarter {
+            if (tracker == null) return super.createTerminalStarter(terminal, connector)
+            val stream = TtyBasedArrayDataStream(connector) { typeAheadManager.onTerminalStateChanged() }
+            return object : TerminalStarter(terminal, connector, stream, typeAheadManager, executorServiceManager) {
+                override fun sendBytes(bytes: ByteArray, userInput: Boolean) {
+                    if (userInput) tracker.onInput(String(bytes, Charsets.UTF_8))
+                    super.sendBytes(bytes, userInput)
+                }
+
+                override fun sendString(string: String, userInput: Boolean) {
+                    if (userInput) tracker.onInput(string)
+                    super.sendString(string, userInput)
+                }
+            }
+        }
+    }
+    // JediTerm kann Text nachträglich nur über Links einfärben; der Klick darauf bleibt ohne Funktion
+    val noLink = LinkInfo { }
+    widget.addHyperlinkFilter { line ->
+        // Vollbildprogramme (vim, htop) behalten ihre eigenen Farben
+        if (widget.terminalTextBuffer.isUsingAlternateBuffer) null
+        else LinkResult(IpHighlighter.find(line).map { LinkResultItem(it.first, it.last + 1, noLink) })
+    }
+    return widget
 }
 
 /** Schlanke Scrollleiste in den Farben des Terminal-Themes statt der weißen Swing-Standardleiste. */

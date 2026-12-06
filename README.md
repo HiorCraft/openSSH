@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="app-desktop/src/main/resources/icons/app.png" alt="OpenSSH app icon" width="128">
+</p>
+
 # OpenSSH – SSH, SFTP and database client for Windows 11
 
-A modern desktop app in the spirit of Termius: saved hosts with groups, multiple terminal tabs (SSH and local),
+A modern desktop app in the spirit of Termius: saved hosts in folders, multiple terminal tabs (SSH and local),
 an SFTP file browser with drag & drop, key management, snippets and a built-in database client
 (MariaDB/MySQL, PostgreSQL, SQLite, Redis) – optionally through an SSH tunnel.
 
@@ -10,7 +14,7 @@ Written in Kotlin with Compose Multiplatform (Desktop), sshj, JediTerm and pty4j
 
 | Area | What you get |
 |---|---|
-| **Hosts** | Create, edit, duplicate, delete; groups with filter chips; full-text search; command to run after login; "forget host key" |
+| **Hosts** | Create, edit, duplicate, delete; folders (create, rename, delete, move hosts, collapse) with filter chips; full-text search; command to run after login; "forget host key" |
 | **Terminal** | Any number of tabs; SSH (xterm-256color, resizing) and local shells (PowerShell 7, Windows PowerShell, CMD, WSL, Git Bash via ConPTY) |
 | **SFTP** | Navigation (breadcrumbs, path input, filter, hidden files), upload/download of files **and folders** with progress and cancel, drag & drop from Explorer, multi-select (Ctrl/Shift), rename, delete, `chmod`, edit small text files in place |
 | **Split view** | Terminal and SFTP side by side over a *single* SSH connection, resizable divider |
@@ -20,9 +24,13 @@ Written in Kotlin with Compose Multiplatform (Desktop), sshj, JediTerm and pty4j
 | **Databases** | Connect through an SSH tunnel or directly; schemas, tables, views, columns (incl. primary keys); query editor (Ctrl+Enter, also for just the selection); multiple statements per script; result table with detail view and TSV export; cancel running queries |
 | **Redis** | Search keys by pattern (SCAN, load more), view values of all types (string, list, set, sorted set, hash, stream), edit strings, set TTL, delete keys |
 | **Snippets** | Saved commands, sent to any open terminal (run immediately or insert only) |
-| **Design** | Default is **PowerShell blue**: app, title bar and terminal in the console blue `#012456` with the Campbell colors (yellow/cyan accents). Alternatively light, dark or "follow Windows" with a Mica background; terminal schemes PowerShell, Campbell, Midnight, Daylight, Contrast; configurable font and size |
+| **Design** | Default is **Violet**: app, title bar and terminal in a dark violet (`#12002A`) with an orchid accent. Alternatively **PowerShell blue** (console blue `#012456` with the Campbell colors), light, dark or "follow Windows" with a Mica background; terminal schemes Violet, PowerShell, Campbell, Midnight, Daylight, Contrast; configurable font and size |
 
 Keyboard shortcuts: **Ctrl+Shift+T** new local terminal · **Ctrl+Shift+W** close tab · **Ctrl+Tab** / **Ctrl+Shift+Tab** switch tabs.
+SSH tabs have a side panel with the command history and snippets (click inserts, play runs). The history only contains commands visible at a shell prompt, is stored unencrypted in `history.json`, and skips commands with a leading space.
+IP addresses in terminal output are highlighted.
+
+In the terminal, **Ctrl+C** copies the selection (without a selection it interrupts the running command) and **Ctrl+V** pastes.
 (Ctrl+T/Ctrl+W are intentionally left to the shell.)
 
 ## Requirements (Windows 11)
@@ -45,7 +53,7 @@ Keyboard shortcuts: **Ctrl+Shift+T** new local terminal · **Ctrl+Shift+W** clos
 # Start the app
 .\gradlew :app-desktop:run
 
-# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.0.0.msi
+# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.1.0.msi
 .\gradlew :app-desktop:packageMsi
 ```
 
@@ -103,7 +111,7 @@ All versions live in `gradle/libs.versions.toml`.
 
 ## Tests
 
-`.\gradlew build` runs 81 tests, including real integration tests:
+`.\gradlew build` runs 83 tests, including real integration tests:
 
 - SSH against an embedded server: password and key login, key fallback, rejected host keys, PTY shell, exec, port forwarding
 - SFTP: recursive uploads/downloads, progress, cancellation without leftover partial files, transfer queue

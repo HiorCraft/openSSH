@@ -30,7 +30,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = "OpenSSH"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             description = "SSH-, SFTP- und Datenbank-Client für Windows 11"
             vendor = "OpenSSH"
             copyright = "© 2026 OpenSSH"

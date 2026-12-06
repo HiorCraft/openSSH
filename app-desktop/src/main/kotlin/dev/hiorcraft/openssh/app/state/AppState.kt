@@ -8,9 +8,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.hiorcraft.openssh.app.data.AppPaths
 import dev.hiorcraft.openssh.app.data.AppSettings
+import dev.hiorcraft.openssh.app.data.CommandHistory
 import dev.hiorcraft.openssh.app.data.DbEntry
 import dev.hiorcraft.openssh.app.data.DbKind
 import dev.hiorcraft.openssh.app.data.HostEntry
+import dev.hiorcraft.openssh.app.data.HostFolders
 import dev.hiorcraft.openssh.app.data.JsonListStore
 import dev.hiorcraft.openssh.app.data.KeyEntry
 import dev.hiorcraft.openssh.app.data.SecretNames
@@ -48,9 +50,11 @@ class AppState(
     val hosts = JsonListStore(paths.hosts, HostEntry.serializer()) { it.id }
     val keys = JsonListStore(paths.keys, KeyEntry.serializer()) { it.id }
     val snippets = JsonListStore(paths.snippets, Snippet.serializer()) { it.id }
+    val history = CommandHistory(paths.history)
     val databases = JsonListStore(paths.databases, DbEntry.serializer()) { it.id }
     private val settingsStore = SettingsStore(paths.settings)
     val settings: StateFlow<AppSettings> = settingsStore.settings
+    val folders = HostFolders(hosts, settingsStore)
 
     val hostKeyBridge = HostKeyBridge()
     val secretPrompts = SecretPromptBridge()
@@ -125,7 +129,7 @@ class AppState(
     // ---- Datenpflege ----
 
     suspend fun saveHost(host: HostEntry, password: String?) {
-        hosts.upsert(host)
+        hosts.upsert(host.copy(group = folders.ensure(host.group)))
         withContext(Dispatchers.IO) {
             when {
                 !host.authType.usesPassword -> vault.delete(SecretNames.hostPassword(host.id))

@@ -36,6 +36,7 @@ fun main() {
         val settings by app.settings.collectAsState()
         val systemDark = isSystemInDarkTheme()
         val palette = when (settings.themeMode) {
+            ThemeMode.VIOLET -> AppPalette.VIOLET
             ThemeMode.POWERSHELL -> AppPalette.POWERSHELL
             ThemeMode.SYSTEM -> if (systemDark) AppPalette.DARK else AppPalette.LIGHT
             ThemeMode.DARK -> AppPalette.DARK
@@ -54,8 +55,12 @@ fun main() {
             icon = remember { appIcon() },
         ) {
             remember { window.minimumSize = Dimension(900, 600) }
-            // Im PowerShell-Blau bekommt auch die Titelleiste das Konsolen-Blau
-            val caption = if (palette == AppPalette.POWERSHELL) java.awt.Color(0x01, 0x24, 0x56) else null
+            // Die deckenden Farbwelten färben auch die Titelleiste ein
+            val caption = when (palette) {
+                AppPalette.VIOLET -> java.awt.Color(0x12, 0x00, 0x2A)
+                AppPalette.POWERSHELL -> java.awt.Color(0x01, 0x24, 0x56)
+                else -> null
+            }
             val useMica = rememberWin11Style(dark, settings.mica, caption)
             AppTheme(palette = palette, mica = useMica) {
                 MainScreen(app)

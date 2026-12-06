@@ -1,11 +1,16 @@
 package dev.hiorcraft.openssh.terminal
 
+import com.jediterm.terminal.HyperlinkStyle
 import com.jediterm.terminal.TerminalColor
 import com.jediterm.terminal.TextStyle
 import com.jediterm.terminal.emulator.ColorPalette
+import com.jediterm.terminal.ui.TerminalActionPresentation
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider
 import java.awt.Font
 import java.awt.GraphicsEnvironment
+import java.awt.event.InputEvent
+import java.awt.event.KeyEvent
+import javax.swing.KeyStroke
 import com.jediterm.core.Color as TermColor
 
 /** Farbschema eines Terminals: Vorder-/Hintergrund, Auswahl und die 16 ANSI-Farben. */
@@ -18,6 +23,8 @@ data class TerminalTheme(
     val ansi: List<Int>,
     /** Textfarbe in der Auswahl; `null` = normale Vordergrundfarbe. */
     val selectionForeground: Int? = null,
+    /** Farbe für IP-Adressen in der Ausgabe. */
+    val ipAddress: Int = 0xFF5FA2,
 ) {
     init {
         require(ansi.size == 16) { "Ein Theme braucht genau 16 ANSI-Farben" }
@@ -28,6 +35,19 @@ data class TerminalTheme(
         private val campbell = listOf(
             0x0C0C0C, 0xC50F1F, 0x13A10E, 0xC19C00, 0x0037DA, 0x881798, 0x3A96DD, 0xCCCCCC,
             0x767676, 0xE74856, 0x16C60C, 0xF9F1A5, 0x3B78FF, 0xB4009E, 0x61D6D6, 0xF2F2F2,
+        )
+
+        /** Passend zum violetten App-Design; Schwarz, Blau und Magenta sind für den dunklen Grund aufgehellt. */
+        val Violet = TerminalTheme(
+            id = "violet",
+            displayName = "Violett",
+            foreground = 0xE6DFEC,
+            background = 0x12002A,
+            selectionBackground = 0x5A3470,
+            ansi = listOf(
+                0x312040, 0xE5686A, 0x8FD14F, 0xE0B04A, 0x7C8CFF, 0xB763CB, 0x5CC8D7, 0xCFC5D8,
+                0x84739A, 0xFF8A8C, 0xADFF2F, 0xFFD670, 0xA3AEFF, 0xDB8FEC, 0x8BE4EF, 0xFFFFFF,
+            ),
         )
 
         /** Das klassische Windows-PowerShell-Blau („Campbell Powershell“ in Windows Terminal). */
@@ -72,6 +92,7 @@ data class TerminalTheme(
             foreground = 0x383A42,
             background = 0xFAFAFA,
             selectionBackground = 0xBFD4F2,
+            ipAddress = 0xC2185B,
             ansi = listOf(
                 0x383A42, 0xE45649, 0x50A14F, 0xC18401, 0x0184BC, 0xA626A4, 0x0997B3, 0xA0A1A7,
                 0x696C77, 0xF0675A, 0x6CBF6B, 0xD9A21B, 0x2B9FE0, 0xC045BE, 0x26B2CC, 0x202227,
@@ -91,7 +112,7 @@ data class TerminalTheme(
             ),
         )
 
-        val all = listOf(PowerShell, Campbell, Midnight, Daylight, Contrast)
+        val all = listOf(Violet, PowerShell, Campbell, Midnight, Daylight, Contrast)
 
         fun byId(id: String?): TerminalTheme = all.firstOrNull { it.id == id } ?: PowerShell
     }
@@ -149,9 +170,23 @@ class ThemedSettingsProvider(private val settings: TerminalSettings) : DefaultSe
         TerminalColor(TermColor(settings.theme.selectionBackground)),
     )
 
+    /** „Links“ sind hier die hervorgehobenen IP-Adressen: nur eingefärbt, ohne Unterstreichung und Handcursor. */
+    override fun getHyperlinkColor(): TextStyle = TextStyle(TerminalColor(TermColor(settings.theme.ipAddress)), null)
+
+    override fun getHyperlinkHighlightingMode(): HyperlinkStyle.HighlightMode = HyperlinkStyle.HighlightMode.NEVER
+
     override fun useInverseSelectionColor(): Boolean = false
 
     override fun copyOnSelect(): Boolean = settings.copyOnSelect
+
+    /** Wie in der Windows-Konsole: Strg+C kopiert nur bei einer Auswahl, sonst schickt JediTerm den Abbruch an die Shell. */
+    override fun getCopyActionPresentation() = withCtrl(super.getCopyActionPresentation(), KeyEvent.VK_C)
+
+    override fun getPasteActionPresentation() = withCtrl(super.getPasteActionPresentation(), KeyEvent.VK_V)
+
+    /** Ergänzt Strg+[key]; die JediTerm-Kürzel (Strg+Umschalt+…) bleiben erhalten. */
+    private fun withCtrl(base: TerminalActionPresentation, key: Int) =
+        TerminalActionPresentation(base.name, listOf(KeyStroke.getKeyStroke(key, InputEvent.CTRL_DOWN_MASK)) + base.keyStrokes)
 
     override fun getBufferMaxLinesCount(): Int = settings.scrollbackLines
 

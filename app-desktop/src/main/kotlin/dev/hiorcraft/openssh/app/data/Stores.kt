@@ -17,6 +17,7 @@ class AppPaths(val root: Path) {
     val hosts: Path = root.resolve("hosts.json")
     val keys: Path = root.resolve("keys.json")
     val snippets: Path = root.resolve("snippets.json")
+    val history: Path = root.resolve("history.json")
     val databases: Path = root.resolve("databases.json")
     val settings: Path = root.resolve("settings.json")
     val knownHosts: Path = root.resolve("known_hosts")
@@ -52,7 +53,7 @@ internal fun writeAtomically(target: Path, text: String) {
 }
 
 /** Unlesbare Dateien werden gesichert statt überschrieben, damit keine Daten verloren gehen. */
-private fun backupBroken(file: Path) {
+internal fun backupBroken(file: Path) {
     runCatching { Files.move(file, file.resolveSibling(file.fileName.toString() + ".broken-" + System.currentTimeMillis())) }
 }
 
@@ -90,6 +91,12 @@ class JsonListStore<T>(
     @Synchronized
     fun delete(id: String) {
         _items.update { list -> list.filterNot { idOf(it) == id } }
+        save()
+    }
+
+    @Synchronized
+    fun updateAll(transform: (T) -> T) {
+        _items.update { list -> list.map(transform) }
         save()
     }
 

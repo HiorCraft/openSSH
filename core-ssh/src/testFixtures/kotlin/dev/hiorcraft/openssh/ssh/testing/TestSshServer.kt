@@ -29,6 +29,8 @@ import kotlin.concurrent.thread
 class TestSshServer(
     val sftpRoot: Path = Files.createTempDirectory("openssh-sftp"),
     hostKeyFile: Path = Files.createTempFile("openssh-hostkey", ".ser").also { Files.delete(it) },
+    /** Shell mit Prompt und Echo statt der einfachen Spiegel-Shell, für manuelle Tests der App. */
+    demoShell: Boolean = false,
 ) : Closeable {
     val authorizedKeys: MutableSet<PublicKey> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
@@ -39,7 +41,7 @@ class TestSshServer(
         setPasswordAuthenticator { user, password, _ -> user == USER && password == PASSWORD }
         setPublickeyAuthenticator { user, key, _ -> user == USER && authorizedKeys.any { it == key } }
         setCommandFactory { _, command -> ExecCommand(command) }
-        setShellFactory { EchoShell() }
+        setShellFactory { if (demoShell) DemoShell() else EchoShell() }
         subsystemFactories = listOf(SftpSubsystemFactory())
         fileSystemFactory = VirtualFileSystemFactory(sftpRoot)
         forwardingFilter = AcceptAllForwardingFilter.INSTANCE
@@ -100,6 +102,38 @@ private class EchoShell : StreamCommand() {
                 val line = reader.readLine()?.trimEnd('\r') ?: break
                 if (line == "exit") break
                 out.write("> $line\r\n".toByteArray()); out.flush()
+            }
+            exit.onExit(0)
+        }
+    }
+}
+
+/** Verhält sich am Prompt wie eine echte Shell; `sudo` fragt verdeckt nach einem Passwort. */
+private class DemoShell : StreamCommand() {
+    private fun print(text: String) { out.write(text.toByteArray()); out.flush() }
+
+    private fun readLine(echo: Boolean): String? {
+        val line = StringBuilder()
+        while (true) {
+            when (val c = input.read()) {
+                -1 -> return null
+                '\r'.code, '\n'.code -> { print("\r\n"); return line.toString() }
+                3 -> { print("^C\r\n"); return "" }
+                8, 127 -> if (line.isNotEmpty()) { line.setLength(line.length - 1); if (echo) print("\b \b") }
+                else -> { line.append(c.toChar()); if (echo) print(c.toChar().toString()) }
+            }
+        }
+    }
+
+    override fun start(channel: ChannelSession, env: Environment) {
+        thread(isDaemon = true) {
+            print("  IPv4 address for eth0: 192.0.2.58\r\n  IPv6 address for eth0: 2001:db8:c015:5caa::1\r\nLast login: Thu Oct 15 17:52:12 2026 from 10.0.1.4\r\n")
+            while (true) {
+                print("tester@demo:~$ ")
+                val line = readLine(echo = true) ?: break
+                if (line == "exit") break
+                if (line.startsWith("sudo")) { print("[sudo] password for tester: "); readLine(echo = false) ?: break }
+                if (line.isNotBlank()) print("ok: $line\r\n")
             }
             exit.onExit(0)
         }
