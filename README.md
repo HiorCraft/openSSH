@@ -14,7 +14,7 @@ Written in Kotlin with Compose Multiplatform (Desktop), sshj, JediTerm and pty4j
 
 | Area | What you get |
 |---|---|
-| **Hosts** | Create, edit, duplicate, delete; folders (create, rename, delete, move hosts, collapse) with filter chips; full-text search; command to run after login; "forget host key" |
+| **Hosts** | Create, edit, duplicate, delete; folders (create, rename, delete, move hosts, collapse); full-text search; command to run after login; "forget host key" |
 | **Terminal** | Any number of tabs; SSH (xterm-256color, resizing) and local shells (PowerShell 7, Windows PowerShell, CMD, WSL, Git Bash via ConPTY) |
 | **SFTP** | Navigation (breadcrumbs, path input, filter, hidden files), upload/download of files **and folders** with progress and cancel, drag & drop from Explorer, multi-select (Ctrl/Shift), rename, delete, `chmod`, edit small text files in place |
 | **Split view** | Terminal and SFTP side by side over a *single* SSH connection, resizable divider |
@@ -53,7 +53,7 @@ In the terminal, **Ctrl+C** copies the selection (without a selection it interru
 # Start the app
 .\gradlew :app-desktop:run
 
-# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.1.2.msi
+# Create the MSI installer → app-desktop\build\compose\binaries\main\msi\OpenSSH-1.1.3.msi
 .\gradlew :app-desktop:packageMsi
 ```
 

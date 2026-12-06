@@ -3,10 +3,11 @@ package dev.hiorcraft.openssh.app.ui.home
 import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,11 +35,16 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +65,6 @@ import dev.hiorcraft.openssh.app.state.AppState
 import dev.hiorcraft.openssh.app.ui.ConfirmDialog
 import dev.hiorcraft.openssh.app.ui.TextInputDialog
 import dev.hiorcraft.openssh.app.ui.components.Avatar
-import dev.hiorcraft.openssh.app.ui.components.Badge
 import dev.hiorcraft.openssh.app.ui.components.Card
 import dev.hiorcraft.openssh.app.ui.components.Dropdown
 import dev.hiorcraft.openssh.app.ui.components.EmptyState
@@ -70,19 +75,15 @@ import dev.hiorcraft.openssh.app.ui.components.SectionHeader
 import dev.hiorcraft.openssh.app.ui.components.ToolButton
 import dev.hiorcraft.openssh.app.ui.theme.extraColors
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 /** Anzeigename eines Ordners; "" sind Hosts ohne Ordner. */
 private fun folderLabel(folder: String) = folder.ifEmpty { "Ohne Ordner" }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HostsScreen(app: AppState) {
     val hosts by app.hosts.items.collectAsState()
     val settings by app.settings.collectAsState()
     var query by remember { mutableStateOf("") }
-    var selectedFolder by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<HostEntry?>(null) }
     /** Ordner, in dem gerade ein neuer Host angelegt wird. */
     var creatingIn by remember { mutableStateOf<String?>(null) }
@@ -96,35 +97,23 @@ fun HostsScreen(app: AppState) {
     val folders = settings.hostFolders.sortedBy { it.lowercase() }
     val byFolder = hosts.groupBy { it.group.ifBlank { "" } }
     val sections = if ("" in byFolder) folders + "" else folders
-    val folderFilter = selectedFolder?.takeIf { it in sections }
     val searching = query.isNotBlank()
-    val visible = sections.filter { folderFilter == null || it == folderFilter }.map { folder ->
+    val visible = sections.map { folder ->
         folder to byFolder[folder].orEmpty().filter { h ->
             !searching || listOf(h.label, h.host, h.username, h.group, h.notes).any { it.contains(query, ignoreCase = true) }
         }.sortedBy { it.label.lowercase() }
     }.filter { (_, items) -> !searching || items.isNotEmpty() }
 
     Column(Modifier.fillMaxSize().padding(28.dp)) {
-        SectionHeader("Hosts", "${hosts.size} gespeicherte Verbindungen") {
+        SectionHeader("Hosts", "${hosts.size} gespeichert") {
             SearchField(query, { query = it }, "Suchen…", Modifier.width(280.dp))
-            Button(onClick = { creatingIn = folderFilter ?: "" }) {
+            OutlinedButton(onClick = { newFolder = true }) {
+                Icon(Icons.Filled.CreateNewFolder, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Neuer Ordner")
+            }
+            Button(onClick = { creatingIn = "" }) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Neuer Host")
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
-            if (sections.size > 1) {
-                FilterChip(selected = folderFilter == null, onClick = { selectedFolder = null }, label = { Text("Alle") })
-                sections.forEach { f ->
-                    FilterChip(selected = folderFilter == f, onClick = { selectedFolder = if (folderFilter == f) null else f }, label = { Text(folderLabel(f)) })
-                }
-            }
-            AssistChip(
-                onClick = { newFolder = true },
-                label = { Text("Neuer Ordner") },
-                leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null, Modifier.size(18.dp)) },
-            )
-        }
-
         if (sections.isEmpty()) {
             EmptyState(Icons.Filled.Dns, "Noch keine Hosts", "Lege deinen ersten Server an, um dich per SSH oder SFTP zu verbinden.") {
                 Button(onClick = { creatingIn = "" }) { Text("Host anlegen") }
@@ -154,7 +143,7 @@ fun HostsScreen(app: AppState) {
                     if (expanded && items.isEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }, key = "empty-$folder") {
                             Text(
-                                "Leer – über + einen Host anlegen oder per Rechtsklick auf einen Host „In Ordner verschieben…“ wählen.",
+                                "Noch keine Hosts in diesem Ordner",
                                 Modifier.padding(start = 24.dp),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = extraColors.subtle,
@@ -165,7 +154,6 @@ fun HostsScreen(app: AppState) {
                         items(items, key = { it.id }) { host ->
                             HostCard(
                                 host = host,
-                                keyName = app.keys.get(host.keyId)?.name,
                                 onConnect = { app.openTerminal(host) },
                                 onSftp = { app.openSftp(host) },
                                 onSplit = { app.openSplit(host) },
@@ -221,7 +209,6 @@ fun HostsScreen(app: AppState) {
             confirmLabel = "Umbenennen",
             onConfirm = { name ->
                 if (!app.folders.rename(folder, name)) app.notify("Der Ordner „$name“ existiert bereits")
-                else if (selectedFolder == folder) selectedFolder = name
             },
             onDismiss = { renamingFolder = null },
         )
@@ -247,6 +234,8 @@ private fun FolderHeader(
     onDelete: () -> Unit,
 ) {
     val isFolder = folder.isNotEmpty()
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     ContextMenuArea(items = {
         buildList {
             add(ContextMenuItem("Neuer Host", onAddHost))
@@ -257,7 +246,7 @@ private fun FolderHeader(
         }
     }) {
         // Ohne indication, sonst erscheint beim Überfahren ein Balken über die ganze Breite
-        Row(Modifier.fillMaxWidth().clickable(interactionSource = null, indication = null, onClick = onToggle).padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(38.dp).hoverable(interaction).clickable(interactionSource = null, indication = null, onClick = onToggle), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (expanded) Icons.Filled.ExpandMore else Icons.Filled.ChevronRight, null, Modifier.size(18.dp), tint = extraColors.subtle)
             Spacer(Modifier.width(4.dp))
             if (isFolder) {
@@ -274,7 +263,7 @@ private fun FolderHeader(
             )
             Spacer(Modifier.width(8.dp))
             Text("$count", style = MaterialTheme.typography.labelSmall, color = extraColors.subtle)
-            if (isFolder) {
+            if (isFolder && hovered) {
                 Spacer(Modifier.width(8.dp))
                 ToolButton(Icons.Filled.Add, "Neuer Host in diesem Ordner", tint = extraColors.subtle, onClick = onAddHost)
                 ToolButton(Icons.Filled.Edit, "Ordner umbenennen", tint = extraColors.subtle, onClick = onRename)
@@ -284,7 +273,6 @@ private fun FolderHeader(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MoveHostDialog(host: HostEntry, folders: List<String>, onMove: (String) -> Unit, onDismiss: () -> Unit) {
     var target by remember { mutableStateOf(host.group) }
@@ -293,10 +281,7 @@ private fun MoveHostDialog(host: HostEntry, folders: List<String>, onMove: (Stri
         title = { Text("„${host.label}“ verschieben") },
         text = {
             Column(Modifier.width(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (folders + "").forEach { f -> FilterChip(selected = f == target, onClick = { target = f }, label = { Text(folderLabel(f)) }) }
-                }
-                FormField("Ordner", target, { target = it }, placeholder = "Auswählen oder neuen Namen eingeben")
+                FolderField(target, { target = it }, folders, Modifier.fillMaxWidth())
             }
         },
         confirmButton = { Button(onClick = { onMove(target); onDismiss() }) { Text("Verschieben") } },
@@ -307,7 +292,6 @@ private fun MoveHostDialog(host: HostEntry, folders: List<String>, onMove: (Stri
 @Composable
 private fun HostCard(
     host: HostEntry,
-    keyName: String?,
     onConnect: () -> Unit,
     onSftp: () -> Unit,
     onSplit: () -> Unit,
@@ -329,7 +313,9 @@ private fun HostCard(
             ContextMenuItem("Löschen", onDelete),
         )
     }) {
-        Card(onClick = onConnect) {
+        val interaction = remember { MutableInteractionSource() }
+        val hovered by interaction.collectIsHoveredAsState()
+        Card(Modifier.hoverable(interaction), onClick = onConnect) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(host.label)
                 Spacer(Modifier.width(12.dp))
@@ -337,29 +323,61 @@ private fun HostCard(
                     Text(host.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(host.address, style = MaterialTheme.typography.bodySmall, color = extraColors.subtle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                ToolButton(Icons.Filled.Folder, "SFTP", onClick = onSftp)
-                ToolButton(Icons.Filled.VerticalSplit, "Terminal + SFTP", onClick = onSplit)
-                ToolButton(Icons.Filled.Edit, "Bearbeiten", onClick = onEdit)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Badge(host.authType.label)
-                if (keyName != null && host.authType.usesKey) Badge(keyName)
-                Spacer(Modifier.weight(1f))
-                host.lastConnected?.let {
-                    Text(
-                        "Zuletzt: " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = extraColors.subtle,
-                    )
+                // Erst beim Überfahren, damit die Übersicht ruhig bleibt und die Adresse Platz hat
+                if (hovered) {
+                    ToolButton(Icons.Filled.Folder, "SFTP", onClick = onSftp)
+                    ToolButton(Icons.Filled.VerticalSplit, "Terminal + SFTP", onClick = onSplit)
+                    ToolButton(Icons.Filled.Edit, "Bearbeiten", onClick = onEdit)
                 }
-                Icon(Icons.Filled.Terminal, null, Modifier.size(14.dp), tint = extraColors.subtle)
             }
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Ordner aus der Liste wählen oder einen neuen Namen eintippen; leer = ohne Ordner. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FolderField(value: String, onValueChange: (String) -> Unit, folders: List<String>, modifier: Modifier = Modifier) {
+    var expanded by remember { mutableStateOf(false) }
+    val name = value.trim()
+    val exists = folders.any { it.equals(name, ignoreCase = true) }
+    // Steht schon ein vorhandener Ordner im Feld, alle zum Wechseln anbieten; beim Tippen filtern
+    val matches = if (name.isEmpty() || exists) folders else folders.filter { it.contains(name, ignoreCase = true) }
+    fun choose(folder: String) { onValueChange(folder); expanded = false }
+
+    ExposedDropdownMenuBox(expanded, { expanded = it }, modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onValueChange(it); expanded = true },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+            label = { Text("Ordner") },
+            placeholder = { Text("Auswählen oder neu eingeben") },
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+            textStyle = MaterialTheme.typography.bodyMedium,
+        )
+        if (folders.isNotEmpty() || name.isNotEmpty()) {
+            ExposedDropdownMenu(expanded, { expanded = false }) {
+                if (name.isNotEmpty() && !exists) {
+                    DropdownMenuItem(
+                        text = { Text("„$name“ neu anlegen", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null, Modifier.size(18.dp)) },
+                        onClick = { choose(name) },
+                    )
+                }
+                matches.forEach { folder ->
+                    DropdownMenuItem(
+                        text = { Text(folder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        leadingIcon = { Icon(Icons.Filled.Folder, null, Modifier.size(18.dp)) },
+                        onClick = { choose(folder) },
+                    )
+                }
+                if (name.isNotEmpty()) DropdownMenuItem(text = { Text(folderLabel(""), color = extraColors.subtle) }, onClick = { choose("") })
+            }
+        }
+    }
+}
+
 @Composable
 private fun HostEditorDialog(app: AppState, initial: HostEntry?, initialFolder: String, folders: List<String>, onDismiss: () -> Unit) {
     val keys by app.keys.items.collectAsState()
@@ -389,12 +407,7 @@ private fun HostEditorDialog(app: AppState, initial: HostEntry?, initialFolder: 
             Column(Modifier.width(560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FormField("Name", label, { label = it }, Modifier.weight(1f), placeholder = host.ifBlank { "Mein Server" })
-                    FormField("Ordner", group, { group = it }, Modifier.weight(1f), placeholder = "z.B. Dev Network")
-                }
-                if (folders.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        folders.forEach { g -> FilterChip(selected = g == group, onClick = { group = if (g == group) "" else g }, label = { Text(g) }) }
-                    }
+                    FolderField(group, { group = it }, folders, Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FormField("Host / IP", host, { host = it.trim() }, Modifier.weight(3f), placeholder = "server.example.org")
